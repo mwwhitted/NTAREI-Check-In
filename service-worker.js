@@ -1,13 +1,13 @@
-const CACHE_NAME = 'ntarei-checkin-v24';
+const CACHE_NAME = 'ntarei-checkin-v25';
 
 const APP_SHELL = [
   './',
   './index.html',
   './manifest.webmanifest',
-  './src/app.js?v=22',
+  './src/app.js?v=23',
   './src/db.js',
   './src/export.js?v=19',
-  './src/validation.js?v=2',
+  './src/validation.js?v=3',
   './src/styles.css?v=22',
   './icons/icon-192.png',
   './icons/icon-512.png',

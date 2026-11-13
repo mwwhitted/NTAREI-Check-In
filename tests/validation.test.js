@@ -63,10 +63,11 @@ test('checkEmailDomain rejects a domain that does not exist or accepts no mail',
   assert.equal(await checkEmailDomain('a@parked.com', { fetchImpl, online: true }), 'bad');
 });
 
-test('checkEmailDomain accepts a domain with no MX but its own address record', async () => {
+test('checkEmailDomain rejects a domain with a website but no mail server (e.g. mgail.com)', async () => {
   _resetDomainCacheForTests();
-  const { fetchImpl } = fakeDns({ 'small.org': { MX: { Status: 0 }, A: { Status: 0, Answer: [{ type: 1, data: '192.0.2.1' }] } } });
-  assert.equal(await checkEmailDomain('a@small.org', { fetchImpl, online: true }), 'ok');
+  const { fetchImpl, urls } = fakeDns({ 'mgail.com': { MX: { Status: 0 }, A: { Status: 0, Answer: [{ type: 1, data: '192.0.2.1' }] } } });
+  assert.equal(await checkEmailDomain('a@mgail.com', { fetchImpl, online: true }), 'bad');
+  assert.equal(urls.length, 1, 'only the MX lookup is made');
 });
 
 test('checkEmailDomain is inconclusive offline or when the lookup fails, so check-in continues', async () => {

@@ -8,7 +8,7 @@ export function isValidEmail(value) {
 }
 
 // Online-only domain check. Asks a public DNS-over-HTTPS service whether the
-// part after the @ can receive mail. Only the domain is sent, never the full
+// part after the @ has a mail server (MX record). Only the domain is sent, never the full
 // address. It cannot confirm that the mailbox itself exists.
 // Returns 'ok', 'bad', or 'unknown'. Anything other than a clear DNS answer
 // (offline, timeout, service error) is 'unknown' so check-in never stalls.
@@ -49,15 +49,12 @@ export async function checkEmailDomain(email, { fetchImpl = globalThis.fetch, on
       result = 'bad';
     } else if (mx.Status === NOERROR) {
       const mxRecords = answersOf(mx, 15);
-      if (mxRecords.length) {
-        // A "null MX" (RFC 7505: "0 .") means the domain accepts no mail.
-        result = mxRecords.every((record) => /^\s*0\s+\.?\s*$/.test(String(record.data))) ? 'bad' : 'ok';
-      } else {
-        // No MX: mail may still go to the domain's own address (RFC 5321).
-        const a = await lookup(domain, 'A', fetchImpl, controller?.signal);
-        if (a.Status === NOERROR) result = answersOf(a, 1).length ? 'ok' : 'bad';
-        else if (a.Status === NXDOMAIN) result = 'bad';
-      }
+      // Require a real mail server. The old fallback to a domain's own
+      // address (RFC 5321) is ignored: real mail domains publish MX, while
+      // look-alike typo domains (e.g. mgail.com) often have only a website.
+      // A "null MX" (RFC 7505: "0 .") means the domain accepts no mail.
+      result = mxRecords.length &&
+        !mxRecords.every((record) => /^\s*0\s+\.?\s*$/.test(String(record.data))) ? 'ok' : 'bad';
     }
   } catch {
     result = 'unknown';

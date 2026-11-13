@@ -1,6 +1,6 @@
 import { putRecord, getAllRecords, countRecords, clearAllRecords } from './db.js';
 import { downloadCsv, timestampForFilename } from './export.js?v=19';
-import { isValidEmail, checkEmailDomain } from './validation.js?v=2';
+import { isValidEmail, checkEmailDomain } from './validation.js?v=3';
 
 const attendeeView = document.getElementById('attendee-view');
 const handoffView = document.getElementById('handoff-view');
