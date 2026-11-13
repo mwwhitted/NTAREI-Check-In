@@ -511,3 +511,11 @@ main {
 #tonight-list { list-style: none; padding: 0; }
 #tonight-list li { margin: 8px 0; }
 #tonight-list button { width: 100%; border-radius: 12px; text-transform: none; overflow-wrap: anywhere; }
+
+/* Active meeting name, shown above every screen once a meeting is set. */
+.meeting-banner {
+  font-size: 1.3rem;
+  color: var(--color-primary);
+  margin: 0 0 12px;
+  word-break: break-word;
+}

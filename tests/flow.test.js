@@ -15,6 +15,14 @@ test('review/edit/finish, incomplete export exclusion, and isolated read-only st
   globalThis.indexedDB = new IDBFactory();
   globalThis.requestAnimationFrame = fn => fn();
   globalThis.ResizeObserver = class { observe() {} };
+  // Never reach the real DNS service from tests: fake the DNS-over-HTTPS answers.
+  const dnsQueries = [];
+  globalThis.fetch = async (url) => {
+    const name = new URL(url).searchParams.get('name');
+    dnsQueries.push(String(url));
+    const body = name === 'nomail.invalid' ? { Status: 3 } : { Status: 0, Answer: [{ type: 15, data: `10 mx.${name}.` }] };
+    return { ok: true, json: async () => body };
+  };
   dom.window.scrollTo = () => {};
   _resetConnectionForTests();
   await import('../src/app.js');
@@ -29,14 +37,22 @@ test('review/edit/finish, incomplete export exclusion, and isolated read-only st
   assert.equal((await getAllRecords()).length, 0);
   assert.equal(el('handoff-view').hidden, true);
 
-  for (const [id, value] of Object.entries({ 'first-name': 'Alex', 'last-name': 'O’Brien', email: 'alex@example.com', zip: '75001' })) el(id).value = value;
+  for (const [id, value] of Object.entries({ 'first-name': 'Alex', 'last-name': 'O’Brien', email: 'alex@nomail.invalid', zip: '75001' })) el(id).value = value;
   el('first-time').checked = true;
   el('source-other-radio').checked = true;
   el('source-other-radio').dispatchEvent(new dom.window.Event('change'));
   el('source-other-text').value = 'A friend, "Sam"';
   submit();
   await flush();
+  assert.equal(el('handoff-view').hidden, true, 'a domain that cannot receive mail blocks review');
+  assert.equal(el('email-error').hidden, false);
+  assert.match(el('email-error').textContent, /can’t receive mail/);
+  assert.ok(dnsQueries.every(q => !q.includes('alex')), 'only the domain is sent');
+  el('email').value = 'alex@example.com';
+  submit();
+  await flush();
   assert.equal(el('handoff-view').hidden, false);
+  assert.equal(el('current-meeting').hidden, false);
   assert.equal(el('handoff-source').textContent, 'Other — A friend, "Sam"');
   assert.equal(recordsToCsv(await getAllRecords()).split('\r\n').filter(Boolean).length, 1);
   el('edit-btn').click();
@@ -50,6 +66,7 @@ test('review/edit/finish, incomplete export exclusion, and isolated read-only st
   assert.equal(el('source-other-text').disabled, false);
   el('first-name').value = 'Alexandra';
   submit();
+  await flush();
   el('finished-btn').click();
   el('finished-btn').click();
   await flush();
@@ -57,11 +74,19 @@ test('review/edit/finish, incomplete export exclusion, and isolated read-only st
   assert.equal(saved.length, 1);
   assert.equal(saved[0].first_name, 'Alexandra');
   assert.equal(el('completion-view').hidden, false);
+  assert.equal(el('current-meeting').textContent, 'October Meeting');
+  assert.equal(el('current-meeting').hidden, false);
+  assert.equal(el('completion-name').textContent, 'Alexandra O’Brien');
+  assert.equal(el('completion-email').textContent, 'alex@example.com');
+  assert.equal(el('completion-zip').textContent, '75001');
+  assert.equal(el('completion-first-time').textContent, 'YES');
+  assert.equal(el('completion-source').textContent, 'Other — A friend, "Sam"');
   assert.equal(el('handoff-view').hidden, true);
   assert.ok(saved[0].created_at);
   assert.match(recordsToCsv(saved), /Alexandra/);
   el('next-attendee-btn').click();
   assert.equal(el('first-name').value, '');
+  for (const id of ['completion-name', 'completion-email', 'completion-source', 'handoff-name', 'handoff-email']) assert.equal(el(id).textContent, '');
   assert.equal(el('first-time').checked, false);
   assert.equal(el('source-other-radio').checked, false);
   assert.equal(el('source-other-text').value, '');

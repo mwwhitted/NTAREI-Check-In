@@ -1,6 +1,6 @@
 import { putRecord, getAllRecords, countRecords, clearAllRecords } from './db.js';
 import { downloadCsv, timestampForFilename } from './export.js?v=19';
-import { isValidEmail } from './validation.js';
+import { isValidEmail, checkEmailDomain } from './validation.js?v=2';
 
 const attendeeView = document.getElementById('attendee-view');
 const handoffView = document.getElementById('handoff-view');
@@ -11,6 +11,8 @@ let activeMeeting = null;
 const meetingKey = 'ntarei-active-meeting';
 let saving = false;
 const form = document.getElementById('attendee-form');
+const reviewBtn = form.querySelector('button[type="submit"]');
+let checkingEmail = false;
 
 const firstNameInput = document.getElementById('first-name');
 const lastNameInput = document.getElementById('last-name');
@@ -169,15 +171,20 @@ function showForm() {
   firstNameInput.focus({ preventScroll: true });
 }
 
-function showHandoff(record) {
-  document.getElementById('handoff-name').textContent = `${record.first_name} ${record.last_name}`;
-  document.getElementById('handoff-email').textContent = record.email;
-  document.getElementById('handoff-zip').textContent = record.zip;
-  document.getElementById('handoff-first-time').textContent = record.first_time ? 'YES' : 'No';
+// Fills a read-only summary (review or completion screen) using textContent only.
+// Passing null blanks it so a previous attendee's answers never linger.
+function fillSummary(prefix, record) {
+  const text = (suffix, value) => { document.getElementById(`${prefix}-${suffix}`).textContent = value; };
+  text('name', record ? `${record.first_name} ${record.last_name}` : '');
+  text('email', record ? record.email : '');
+  text('zip', record ? record.zip : '');
+  text('first-time', record ? (record.first_time ? 'YES' : 'No') : '');
+  text('source', !record ? '' :
+    record.source === 'Other' && record.source_other ? `Other — ${record.source_other}` : record.source);
+}
 
-  const sourceText =
-    record.source === 'Other' && record.source_other ? `Other — ${record.source_other}` : record.source;
-  document.getElementById('handoff-source').textContent = sourceText;
+function showHandoff(record) {
+  fillSummary('handoff', record);
 
   phase = 'review';
   attendeeView.hidden = true;
@@ -222,7 +229,28 @@ form.addEventListener('submit', async (event) => {
     return;
   }
 
-  if (phase !== 'form' || !activeMeeting) return;
+  if (phase !== 'form' || !activeMeeting || checkingEmail) return;
+
+  // Online only: block a domain that clearly cannot receive mail. Offline or
+  // an inconclusive lookup falls back to the format check above.
+  checkingEmail = true;
+  reviewBtn.disabled = true;
+  announce('Checking email…');
+  let domainResult;
+  try {
+    domainResult = await checkEmailDomain(data.email);
+  } finally {
+    checkingEmail = false;
+    reviewBtn.disabled = false;
+  }
+  if (phase !== 'form') return;
+  if (domainResult === 'bad') {
+    setFieldError('email', 'This email address can’t receive mail. Please check the spelling after the @.');
+    emailInput.focus();
+    announce('Please check your email address.');
+    return;
+  }
+
   working = { ...working, ...data };
   announce('');
   showHandoff(working);
@@ -238,6 +266,7 @@ finishedBtn.addEventListener('click', async () => {
     await putRecord(completed);
     working = completed;
     phase = 'complete';
+    fillSummary('completion', completed);
     handoffView.hidden = true;
     completionView.hidden = false;
     announce('');
@@ -266,6 +295,8 @@ nextAttendeeBtn.addEventListener('click', () => {
   hideTonight();
   announce('');
   working = newWorkingRecord();
+  fillSummary('handoff', null);
+  fillSummary('completion', null);
   resetFormUI();
   showForm();
 });
@@ -543,7 +574,9 @@ function showMeetingSetup() {
   meetingName.focus();
 }
 function displayMeeting() {
-  document.getElementById('current-meeting').textContent = `Meeting: ${activeMeeting.name}`;
+  const banner = document.getElementById('current-meeting');
+  banner.textContent = activeMeeting.name;
+  banner.hidden = false;
   meetingSetup.hidden = true;
   showForm();
 }

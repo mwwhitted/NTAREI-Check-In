@@ -1,14 +1,14 @@
-const CACHE_NAME = 'ntarei-checkin-v21';
+const CACHE_NAME = 'ntarei-checkin-v24';
 
 const APP_SHELL = [
   './',
   './index.html',
   './manifest.webmanifest',
-  './src/app.js?v=19',
+  './src/app.js?v=22',
   './src/db.js',
   './src/export.js?v=19',
-  './src/validation.js',
-  './src/styles.css?v=21',
+  './src/validation.js?v=2',
+  './src/styles.css?v=22',
   './icons/icon-192.png',
   './icons/icon-512.png',
   './icons/apple-touch-icon.png',
@@ -32,6 +32,8 @@ self.addEventListener('activate', (event) => {
 
 self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET') return;
+  // Never cache or intercept other origins (the online email-domain lookup).
+  if (new URL(event.request.url).origin !== self.location.origin) return;
 
   event.respondWith(
     caches.match(event.request).then((cached) => {

@@ -1,5 +1,15 @@
 import { test, expect } from '@playwright/test';
 
+// Never reach the real DNS service: fake DNS-over-HTTPS answers for every test.
+// Domains containing "nomail" do not exist; everything else has a mail server.
+test.beforeEach(async ({ page }) => {
+  await page.route('https://cloudflare-dns.com/**', route => {
+    const name = new URL(route.request().url()).searchParams.get('name');
+    const body = name.includes('nomail') ? { Status: 3 } : { Status: 0, Answer: [{ type: 15, data: `10 mx.${name}.` }] };
+    return route.fulfill({ contentType: 'application/dns-json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify(body) });
+  });
+});
+
 test('tablet flow works after offline reload, preserves edits and saved CSV data', async ({ page, context }) => {
   await page.goto('/');
   await page.evaluate(async () => {
@@ -12,7 +22,8 @@ test('tablet flow works after offline reload, preserves edits and saved CSV data
   await context.setOffline(true);
   await page.reload();
   await expect(page.locator('#meeting-setup')).toBeHidden();
-  await expect(page.locator('#current-meeting')).toHaveText('Meeting: October Main Meeting');
+  await expect(page.locator('#current-meeting')).toHaveText('October Main Meeting');
+  await expect(page.getByText('NTAREI MAIN MEETING', { exact: true })).toHaveCount(0);
   await expect(page.getByText('MORE QUESTIONS BELOW')).toBeVisible();
   await page.locator('#first-name').fill('Offline');
   await page.locator('#last-name').fill('Guest');
@@ -35,8 +46,14 @@ test('tablet flow works after offline reload, preserves edits and saved CSV data
   await page.getByRole('button', { name: 'REVIEW MY INFORMATION' }).click();
   await page.locator('#finished-btn').click();
   await expect(page.locator('#completion-view')).toContainText('Please hand this tablet to the staff.');
+  await expect(page.locator('#completion-name')).toHaveText('Edited Guest');
+  await expect(page.locator('#current-meeting')).toHaveText('October Main Meeting');
+  await expect(page.locator('#current-meeting')).toBeVisible();
+  await expect(page.locator('#completion-source')).toHaveText('Other — A friend, "Pat"');
+  await expect(page.locator('#completion-details input')).toHaveCount(0);
   await page.locator('#next-attendee-btn').click();
   await expect(page.locator('#first-name')).toHaveValue('');
+  await expect(page.locator('#completion-name')).toHaveText('');
   await page.reload();
   await page.locator('#staff-panel > summary').click();
   await expect(page.locator('#record-count')).toHaveText('1');
@@ -149,4 +166,23 @@ test('scroll cue follows the visible viewport above a simulated keyboard', async
   expect(Math.round(bounds.y + bounds.height)).toBe(1024);
   await page.getByRole('button', { name: 'REVIEW MY INFORMATION' }).scrollIntoViewIfNeeded();
   await expect(cue).toBeHidden();
+});
+
+test('online email domain check blocks a domain that cannot receive mail', async ({ page }) => {
+  await page.goto('/');
+  await page.locator('#meeting-name').fill('Domain test');
+  await page.getByRole('button', { name: 'Start Meeting', exact: true }).click();
+  await page.locator('#first-name').fill('Pat');
+  await page.locator('#last-name').fill('Guest');
+  await page.locator('#email').fill('pat@nomail.example');
+  await page.locator('#zip').fill('75001');
+  await page.getByRole('radio', { name: 'Facebook', exact: true }).check();
+  const lookup = page.waitForRequest(req => req.url().startsWith('https://cloudflare-dns.com/'));
+  await page.getByRole('button', { name: 'REVIEW MY INFORMATION' }).click();
+  expect((await lookup).url()).not.toContain('pat');
+  await expect(page.locator('#email-error')).toContainText('can’t receive mail');
+  await expect(page.locator('#handoff-view')).toBeHidden();
+  await page.locator('#email').fill('pat@example.com');
+  await page.getByRole('button', { name: 'REVIEW MY INFORMATION' }).click();
+  await expect(page.locator('#handoff-view')).toBeVisible();
 });
