@@ -60,7 +60,7 @@ Do not design, scaffold, partially implement, or add placeholders for any of the
 - QR codes or scanning
 - Payments, invoicing, or transaction processing
 - Preregistration
-- Returning-attendee warnings or prior-attendance lookup on the tablet (discussed as future work; **not approved**)
+- Returning-attendee warnings or prior-attendance lookup on the tablet in Release 1 (now **approved for the Management/database release only** — see "Decisions recorded" below; build it only on the feature branch)
 - Accounts, authentication, login, roles, or permissions systems
 - Cloud storage, a remote database, an API, or a backend
 - Cross-device or server synchronization, or merging data between tablets inside the Check-In app
@@ -114,6 +114,21 @@ Everything in this section is a recorded requirement for future work on a separa
 6. Do not mistake a contact-import date for a check-in timestamp or attendance date.
 
 **Constant Contact imports are contacts only.** An export may populate People/contact records and should retain the original date added when supplied (never invent one). Being in Constant Contact **never** proves attendance and must **never** create attendance history, a first-attendance date, or a previous-attendee classification. Only actual historical Check-In records are evidence that particular people attended particular meetings. Linking a contact to a person must not turn the contact row into attendance evidence.
+
+### Decisions recorded for the Management/database release (user-approved 2026-11-15)
+
+Design only — nothing below is implemented. Build it on `feature/attendee-database`, never on `main`, until the user says to deploy.
+
+- **Offline prior-attendance lookup on the tablet is approved.** Before each meeting, staff load a prepared copy of the attendance data onto each tablet; at the meeting every lookup uses that copy with no network. Each tablet stays independent: same-night check-ins on other tablets are not visible (caught at import).
+- **First-time status is decided at check-in and determines payment: a person's first NTAREI meeting is free; anyone who has attended before pays.** The Check-In app shows staff the status; it still never takes or processes payment.
+- **Matching at check-in:**
+  - Email matches a past attendee (case and surrounding spaces ignored) → returning; skip the first-time question and record "not first time" as determined by lookup.
+  - Same first and last name as a past attendee but a different email → **staff decide at handoff**: the completion screen shows a staff-facing note asking them to confirm with the attendee, and staff record the answer before Next Attendee. The attendee never sees another person's details.
+  - Email matches a Constant Contact contact with no attendance → still ask, worded: "We have you on our email list. Have you attended a meeting before?" The answer is the attendee's self-report, never attendance evidence.
+  - No match → ask the first-time question as today.
+- **Staff see the result on the handoff (completion) screen**, e.g. "Returning: pays" / "First time: free".
+- Record how first-time status was decided (asked, lookup, staff-confirmed) in an appended CSV column; never reorder existing columns.
+- **The Management app is a separate web app at `meeting-management.ntarei.proposed.site`, hosted on the user's DreamHost account**, **not a WordPress plugin** — it must not run inside or affect the WordPress site. The user and Roger share one server-side database through it. This reverses the no-server/no-login rules **for the Management app only**; DreamHost shared hosting implies PHP on the server with a MySQL database (confirm the plan type first; Node.js is generally not available on shared plans). **Login: a built-in app login** for the user and Roger (passwords stored only as secure hashes, lockout after repeated failures, sign-out; HTTPS required) — not DreamHost folder protection alone. How tablets download their prepared copy (a restricted tablet key is proposed) is still open. The Check-In app itself stays offline-first.
 
 ## Scope-control rules for Claude Code
 
