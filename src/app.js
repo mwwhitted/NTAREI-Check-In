@@ -1,5 +1,5 @@
 import { putRecord, getAllRecords, countRecords, clearAllRecords } from './db.js';
-import { downloadCsv, timestampForFilename } from './export.js?v=19';
+import { downloadCsv, shareCsv, timestampForFilename } from './export.js?v=20';
 import { isValidEmail, checkEmailDomain } from './validation.js?v=3';
 
 const attendeeView = document.getElementById('attendee-view');
@@ -25,6 +25,7 @@ const statusMessage = document.getElementById('status-message');
 const editBtn = document.getElementById('edit-btn');
 const nextAttendeeBtn = document.getElementById('next-attendee-btn');
 const exportBtn = document.getElementById('export-csv-btn');
+const emailBtn = document.getElementById('email-csv-btn');
 const recordCountEl = document.getElementById('record-count');
 const staffPanel = document.getElementById('staff-panel');
 
@@ -307,6 +308,23 @@ exportBtn.addEventListener('click', async () => {
     downloadCsv(records);
   } catch (err) {
     announce('Could not export records.');
+  }
+});
+
+emailBtn.addEventListener('click', async () => {
+  emailBtn.disabled = true;
+  try {
+    const records = await getAllRecords();
+    const filename = `ntarei-checkin-export-${timestampForFilename()}.csv`;
+    const result = await shareCsv(records, filename);
+    if (result === 'unsupported') {
+      downloadCsv(records, filename);
+      announce('Email sharing is not available here, so the CSV was downloaded instead.');
+    }
+  } catch (err) {
+    announce('Could not email the CSV. Please try again or use Export CSV.');
+  } finally {
+    emailBtn.disabled = false;
   }
 });
 

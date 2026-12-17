@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { recordsToCsv, timestampForFilename } from '../src/export.js';
+import { recordsToCsv, shareCsv, timestampForFilename } from '../src/export.js';
 
 test('recordsToCsv includes the expected header in stable column order', () => {
   const csv = recordsToCsv([]);
@@ -150,4 +150,35 @@ test('timestampForFilename handles double-digit values without extra padding', (
 test('timestampForFilename produces a filesystem-safe string (no colons or slashes)', () => {
   const stamp = timestampForFilename(new Date());
   assert.doesNotMatch(stamp, /[:/\\]/);
+});
+
+function withNavigator(fake, fn) {
+  const original = Object.getOwnPropertyDescriptor(globalThis, 'navigator');
+  Object.defineProperty(globalThis, 'navigator', { value: fake, configurable: true, writable: true });
+  return Promise.resolve(fn()).finally(() => {
+    if (original) Object.defineProperty(globalThis, 'navigator', original);
+    else delete globalThis.navigator;
+  });
+}
+
+const sampleRecord = { record_id: 'r1', created_at: '2026-12-17T19:00:00.000Z', first_name: 'A', last_name: 'B', email: 'a@example.com', zip: '75001', first_time: true, source: 'Friend', source_other: '', meeting_id: 'm1', meeting_name: 'Dec' };
+
+test('shareCsv hands the full CSV to the share sheet as a file', async () => {
+  let shared;
+  await withNavigator({ canShare: () => true, share: async (data) => { shared = data; } }, async () => {
+    assert.equal(await shareCsv([sampleRecord], 'x.csv'), 'shared');
+  });
+  assert.equal(shared.files.length, 1);
+  assert.equal(shared.files[0].name, 'x.csv');
+  assert.equal(await shared.files[0].text(), recordsToCsv([sampleRecord]));
+  assert.ok(!/a@example|A B/.test(`${shared.title} ${shared.text}`), 'subject and body carry no attendee data');
+});
+
+test('shareCsv reports cancel, unsupported, and real failures distinctly', async () => {
+  await withNavigator({ canShare: () => true, share: async () => { throw Object.assign(new Error('x'), { name: 'AbortError' }); } },
+    async () => assert.equal(await shareCsv([]), 'cancelled'));
+  await withNavigator({}, async () => assert.equal(await shareCsv([]), 'unsupported'));
+  await withNavigator({ canShare: () => false, share: async () => {} }, async () => assert.equal(await shareCsv([]), 'unsupported'));
+  await withNavigator({ canShare: () => true, share: async () => { throw new Error('boom'); } },
+    async () => assert.rejects(shareCsv([]), /boom/));
 });

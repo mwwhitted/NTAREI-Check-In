@@ -49,7 +49,8 @@ The Staff panel is the existing expandable control — **not** an authenticated 
 
 - Record count.
 - **Meeting Registrations**: search saved registrations for the active meeting by name or email and open any one **read-only**. It is separate from the working attendee draft, never assigns a record to it, renders with `textContent` (never HTML interpolation), and clears when Staff closes.
-- **View Last Entry**, **Export CSV**, **Start New Meeting**.
+- **View Last Entry**, **Export CSV**, **Email CSV**, **Start New Meeting**.
+- **Email CSV** (approved 2026-12-17): opens the Android share sheet with the full CSV attached so staff can pick the tablet's own Gmail and type the recipient. The app sends nothing itself, has no Gmail credentials or API, and falls back to a normal download if file sharing is unsupported. Emailing is never counted as the backup required before Clear All Data.
 - **Clear All Data**: requires an explicit confirmation, and **Delete all** stays disabled until **Download Backup CSV** has been tapped and succeeded.
 
 ## Out of scope for the Check-In app
@@ -82,7 +83,7 @@ The staff lookup of **this tablet's own saved registrations for the active meeti
 ## Privacy and data handling
 
 - Collect only fields that are explicitly required by the product specification or requested by the user.
-- Never add a phone-number field. Do not transmit attendee data off the tablet. The email-domain lookup sends only the domain (the part after `@`), never the full address or any other field.
+- Never add a phone-number field. Do not transmit attendee data off the tablet, except the staff-initiated Email CSV share sheet above (the app itself never sends data). The email-domain lookup sends only the domain (the part after `@`), never the full address or any other field.
 - Do not add telemetry, analytics, error-reporting services, tracking, or network logging that could disclose attendee data.
 - Do not print attendee data to the browser console.
 - Clear the prior attendee's visible and transient form data when **Next Attendee** is selected, while retaining the saved IndexedDB record.
@@ -98,7 +99,7 @@ The staff lookup of **this tablet's own saved registrations for the active meeti
 
 - Legacy records export blank meeting fields. Never remove or reorder existing columns; append new ones.
 - Escape commas, quotes, and line breaks. `created_at` is the locally generated ISO submission timestamp.
-- Unsaved drafts are never exported. Do not upload the CSV or its contents anywhere.
+- Unsaved drafts are never exported. Do not upload the CSV or its contents anywhere; the only exception is a staff member choosing a destination in the share sheet.
 
 ## Next release: Management/database (requirements recorded, NOT implemented)
 

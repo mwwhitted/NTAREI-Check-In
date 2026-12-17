@@ -53,3 +53,25 @@ export function downloadCsv(records, filename = 'ntarei-checkin-export.csv') {
   // delay costs nothing and avoids that.
   setTimeout(() => URL.revokeObjectURL(url), 2000);
 }
+
+// Hands the CSV to the tablet's share sheet so staff can pick Gmail (or any
+// installed app). Nothing is sent by this app: it only opens the sheet.
+// Resolves to 'shared', 'cancelled', or 'unsupported' (no file-sharing support).
+export async function shareCsv(records, filename = 'ntarei-checkin-export.csv') {
+  const file = new File([recordsToCsv(records)], filename, { type: 'text/csv' });
+  if (typeof navigator === 'undefined' || typeof navigator.share !== 'function'
+    || typeof navigator.canShare !== 'function' || !navigator.canShare({ files: [file] })) {
+    return 'unsupported';
+  }
+  try {
+    await navigator.share({
+      files: [file],
+      title: 'NTAREI Check-In export',
+      text: 'NTAREI Check-In attendee records from this tablet.',
+    });
+    return 'shared';
+  } catch (err) {
+    if (err && err.name === 'AbortError') return 'cancelled';
+    throw err;
+  }
+}

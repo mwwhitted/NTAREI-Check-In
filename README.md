@@ -133,7 +133,12 @@ deleted is the explicit, confirmed **Clear All Data** action described below.
 2. Confirm the displayed record count matches what you expect.
 3. Tap **Export CSV**. The browser will download a file named
    `ntarei-checkin-export.csv` containing every record stored on that tablet.
-4. Each tablet's CSV is independent. Combine exports from multiple tablets afterward in a
+4. To email it instead, tap **Email CSV**. The Android share menu opens with the CSV
+   attached; choose **Gmail**, type the recipient, and send. The app does not send
+   anything itself, and emailing does not replace the **Download Backup CSV** step
+   required before Clear All Data. If a tablet cannot share files, the CSV is
+   downloaded instead.
+5. Each tablet's CSV is independent. Combine exports from multiple tablets afterward in a
    spreadsheet if needed — this app does not merge tablets itself.
 
 CSV columns (in order): `record_id, created_at, first_name, last_name, email, zip,
